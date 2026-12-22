@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SprLatch — Private Claim Links & Leak Audit for Solana Privacy Rings</title>
+  <meta name="description" content="Private claim links, wallet leak audits, encrypted viewing-key backups, and mainnet pool/nullifier checks built on Solana Privacy Rings (helius-labs/privacy-rings)." />
+  <meta property="og:title" content="SprLatch" />
+  <meta property="og:description" content="Zero-server #claim links, real mainnet leak audits, and encrypted viewing-key backups on Solana Privacy Rings." />
+  <meta property="og:image" content="https://sprlatch.xyz/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.png" alt="SprLatch" class="brand-mark" onerror="this.style.display='none'" />
+      <div>
+        <span class="brand-name">SprLatch</span>
+        <span class="brand-tag">SPR · MAINNET</span>
+      </div>
+    </div>
+    <nav class="nav-links" aria-label="Primary">
+      <button class="tab-btn active" data-tab="claim">Claim Links</button>
+      <button class="tab-btn" data-tab="audit">Leak Audit</button>
+      <button class="tab-btn" data-tab="pool">Pool & Nullifier</button>
+      <button class="tab-btn" data-tab="identity">Identity & Backup</button>
+      <button class="tab-btn" data-tab="byok">BYO-Helius</button>
+    </nav>
+    <div class="top-actions">
+      <a class="gh-link" href="https://github.com/SprLatch/sprlatch" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button id="walletBtn" class="btn btn-primary btn-sm">Connect Wallet</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span> Built on helius-labs/privacy-rings · Mainnet Live</div>
+        <h1>Seal SOL in a link.<br />Audit what leaks.</h1>
+        <p class="lead">
+          Client-side privacy workbench for Solana Privacy Rings. Generate zero-server <code>#claim=...</code> links,
+          audit real wallet exposure, back up encrypted X25519 viewing keys, and verify nullifiers on-chain with no API key required.
+        </p>
+      </div>
+      <div class="live-strip" id="liveStrip">
+        <div class="stat"><span class="stat-label">Shielded SOL</span><strong id="statSol">—</strong></div>
+        <div class="stat"><span class="stat-label">Shielded USDC</span><strong id="statUsdc">—</strong></div>
+        <div class="stat"><span class="stat-label">Registered SPL</span><strong id="statSpl">—</strong></div>
+        <div class="stat"><span class="stat-label">Mainnet Slot</span><strong id="statSlot">—</strong></div>
+      </div>
+    </section>
+
+    <!-- CLAIM LINKS TAB -->
+    <section class="panel active" id="tab-claim">
+      <div id="incomingClaimBox" class="card highlight-card hidden">
+        <div class="card-head">
+          <h2>Incoming Claim Link Detected</h2>
+          <span class="badge badge-accent">SECRET IN #FRAGMENT</span>
+        </div>
+        <p class="muted">This link carries a one-time Solana keypair strictly after <code>#</code> — never sent to our servers.</p>
+        <div class="kv-grid">
+          <div><span class="k">Deposit Address</span><code id="incAddr">—</code></div>
+          <div><span class="k">Live Balance</span><strong id="incBal">Checking…</strong></div>
+          <div><span class="k">Memo</span><span id="incMemo">—</span></div>
+        </div>
+        <div class="form-row">
+          <input id="incDest" type="text" placeholder="Destination Solana wallet address" />
+          <button id="incUseConnected" class="btn btn-ghost">Use Connected</button>
+          <button id="incSweepBtn" class="btn btn-primary">Claim & Sweep SOL</button>
+        </div>
+        <div id="incStatus" class="status-line"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Create Private Claim Link</h2>
+            <span class="badge">ZERO-SERVER</span>
+          </div>
+          <p class="muted">
+            Generates a fresh ephemeral Ed25519 keypair in your browser and stores the secret strictly inside the URL hash fragment (<code>#claim=...</code>).
+            Share the link — the receiver opens it on any device and sweeps straight to their wallet.
+          </p>
+          <label class="field">
+            <span>Amount (SOL)</span>
+            <input id="claimAmount" type="number" step="0.001" min="0.001" value="0.05" />
+          </label>
+          <label class="field">
+            <span>Optional Memo (stored in fragment only)</span>
+            <input id="claimMemo" type="text" maxlength="64" placeholder="e.g. payout #12" />
+          </label>
+          <button id="createClaimBtn" class="btn btn-primary">Generate Claim Link</button>
+          <p class="tiny muted">Anyone holding the URL can claim the funds. Back it up before funding.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Generated Link & Funding Status</h2>
+            <span id="claimStateBadge" class="badge">IDLE</span>
+          </div>
+          <div id="claimEmpty" class="empty-state">Click <strong>Generate Claim Link</strong> to create a one-time deposit address and secret claim URL.</div>
+          <div id="claimResult" class="hidden">
+            <div class="qr-layout">
+              <div id="claimQr" class="qr-box"></div>
+              <div class="kv-stack">
+                <div><span class="k">One-Time Deposit Address</span><code id="claimAddr">—</code></div>
+                <div><span class="k">Live Balance</span><strong id="claimBal">0 SOL</strong></div>
+                <div><span class="k">Secret Claim URL (share ONLY with receiver)</span><textarea id="claimUrl" readonly rows="3"></textarea></div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button id="copyClaimUrl" class="btn btn-ghost">Copy Claim Link</button>
+              <button id="copyClaimAddr" class="btn btn-ghost">Copy Address</button>
+              <button id="fundClaimBtn" class="btn btn-primary">Fund from Connected Wallet</button>
+              <button id="refreshClaimBtn" class="btn btn-ghost">Refresh Balance</button>
+            </div>
+            <div id="claimStatus" class="status-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WALLET LEAK AUDIT TAB -->
+    <section class="panel" id="tab-audit">
+      <div class="card">
+        <div class="card-head">
+          <h2>Mainnet Wallet Leak Audit</h2>
+          <span class="badge">LIVE RPC</span>
+        </div>
+        <p class="muted">Inspects recent transactions, known CEX hot-wallet touchpoints, shared fee payers, repeated peer clusters, public SPL balances, and Zolana User Registry status.</p>
+        <div class="form-row">
+          <input id="auditInput" type="text" placeholder="Paste any Solana mainnet wallet address…" />
+          <button id="auditUseConnected" class="btn btn-ghost">Use Connected</button>
+          <button id="runAuditBtn" class="btn btn-primary">Run Leak Audit</button>
+        </div>
+        <div id="auditError" class="status-line err"></div>
+      </div>
+
+      <div id="auditResult" class="hidden">
+        <div class="grid-3">
+          <div class="card score-card">
+            <span class="k">Privacy Score</span>
+            <div class="score-big"><span id="auditScore">—</span><small>/100</small></div>
+            <span id="auditGrade" class="badge badge-accent">Grade —</span>
+          </div>
+          <div class="card">
+            <span class="k">On-Chain Footprint</span>
+            <div class="metric-list">
+              <div><span>SOL Balance</span><strong id="auditSol">—</strong></div>
+              <div><span>Sampled Txs</span><strong id="auditTxs">—</strong></div>
+              <div><span>Public SPL Tokens</span><strong id="auditToks">—</strong></div>
+              <div><span>User Registry</span><strong id="auditReg">—</strong></div>
+            </div>
+          </div>
+          <div class="card">
+            <span class="k">Quick Fix</span>
+            <p class="muted small">Break direct funding trails by routing working SOL through a fresh one-time Claim Link and registering a viewing key in <code>regy3WAeRX...</code>.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" data-goto="claim">Open Claim Link</button>
+              <button class="btn btn-ghost btn-sm" data-goto="identity">Register Identity</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Findings</h3>
+          <div id="auditFindings" class="findings"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- POOL & NULLIFIER TAB -->
+    <section class="panel" id="tab-pool">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Live Shielded Pool Assets</h2>
+            <span class="badge">ring1GaLCu…</span>
+          </div>
+          <p class="muted small">Derived directly from <code>ring1GaLCuJnkUMVkX2JeZLTTX17wKsV4fZmPVzXANW</code> on Solana mainnet.</p>
+          <div id="knownAssetsTable" class="table-wrap"><p class="muted">Loading live vaults…</p></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Mint, User & Nullifier Checker</h2>
+            <span class="badge">NO API KEY</span>
+          </div>
+          <div class="form-row">
+            <select id="lookupType">
+              <option value="mint">SPL Mint</option>
+              <option value="user">User Registry</option>
+              <option value="nullifier">Nullifier (64 hex)</option>
+            </select>
+            <input id="lookupValue" type="text" placeholder="Mint address, wallet address, or 32-byte hex…" />
+            <button id="lookupBtn" class="btn btn-primary">Check</button>
+          </div>
+          <div class="quick-chips">
+            <button class="chip" data-type="mint" data-q="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC Mint</button>
+            <button class="chip" data-type="nullifier" data-q="0000000000000000000000000000000000000000000000000000000000000000">Zero Nullifier</button>
+          </div>
+          <pre id="lookupOut" class="code-out">Run a lookup to inspect live mainnet PDA bytes.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- IDENTITY & BACKUP TAB -->
+    <section class="panel" id="tab-identity">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>1-Sign Shielded Identity</h2>
+            <span class="badge">CLIENT-SIDE</span>
+          </div>
+          <p class="muted">
+            Sign one deterministic message with Phantom/Solflare/Backpack to derive your X25519 viewing key and nullifier public key locally — no extra seed phrase required.
+            Then register directly on-chain at <code>regy3WAeRXMYuMYxr5iK3Bf9Arr3PcxGxyzAddbiqDQ</code>.
+          </p>
+          <div class="btn-row">
+            <button id="deriveIdBtn" class="btn btn-primary">Sign & Derive Identity</button>
+            <button id="registerIdBtn" class="btn btn-ghost" disabled>Register On-Chain</button>
+          </div>
+          <div id="idStatus" class="status-line"></div>
+          <div id="idDetails" class="kv-stack hidden">
+            <div><span class="k">User Registry PDA</span><code id="idPda">—</code></div>
+            <div><span class="k">Nullifier Public Key</span><code id="idNullPk">—</code></div>
+            <div><span class="k">Viewing Public Key (33B)</span><code id="idViewPk">—</code></div>
+            <div><span class="k">Fingerprint</span><code id="idFp">—</code></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>AES-256-GCM Encrypted Backup Card</h2>
+            <span class="badge">PBKDF2 250K</span>
+          </div>
+          <p class="muted">Encrypt your derived keys in-browser with a passphrase before saving or printing.</p>
+          <label class="field">
+            <span>Passphrase</span>
+            <input id="backupPass" type="password" placeholder="Strong passphrase (min 8 chars)" />
+          </label>
+          <div class="btn-row">
+            <button id="exportBackupBtn" class="btn btn-primary" disabled>Export Encrypted JSON + QR</button>
+          </div>
+          <div id="backupQrWrap" class="hidden qr-backup">
+            <div id="backupQr" class="qr-box"></div>
+            <p class="tiny muted">Keep offline. Decryption runs strictly in your browser.</p>
+          </div>
+          <hr class="sep" />
+          <label class="field">
+            <span>Restore / Verify Backup JSON</span>
+            <input id="importBackupFile" type="file" accept=".json,application/json" />
+          </label>
+          <button id="decryptBackupBtn" class="btn btn-ghost">Decrypt Backup</button>
+          <pre id="backupOut" class="code-out hidden"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- BYO-HELIUS TAB -->
+    <section class="panel" id="tab-byok">
+      <div class="card">
+        <div class="card-head">
+          <h2>BYO-Helius <code>/v1/spr</code> Gateway</h2>
+          <span class="badge">LOCALSTORAGE ONLY</span>
+        </div>
+        <p class="muted">
+          Core tools (Claim Links, Leak Audit, Pool & Nullifier Checker, Identity & Backup) need <strong>zero API keys</strong>.
+          To use Helius's attested Nitro Enclave prover for full shielded transfers & withdrawals, save your own Helius API key locally in your browser.
+        </p>
+        <div class="form-row">
+          <input id="heliusKeyInput" type="password" placeholder="Helius API key (stored only in browser localStorage)" />
+          <button id="saveKeyBtn" class="btn btn-primary">Save Locally</button>
+          <button id="clearKeyBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <div id="byokStatus" class="status-line"></div>
+        <pre class="code-out">Gateway: https://mainnet.helius-rpc.com/v1/spr?api-key=&lt;YOUR_KEY&gt;
+Programs:
+  Shielded Pool : ring1GaLCuJnkUMVkX2JeZLTTX17wKsV4fZmPVzXANW
+  User Registry : regy3WAeRXMYuMYxr5iK3Bf9Arr3PcxGxyzAddbiqDQ</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>SprLatch — open-source (Apache-2.0) on <a href="https://github.com/SprLatch/sprlatch" target="_blank" rel="noreferrer">github.com/SprLatch/sprlatch</a></span>
+    <span>Built on <a href="https://github.com/helius-labs/privacy-rings" target="_blank" rel="noreferrer">helius-labs/privacy-rings</a> · Secrets never leave your browser</span>
+  </footer>
+
+  <script src="/vendor/spr-browser.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

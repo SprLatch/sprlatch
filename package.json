@@ -1,0 +1,30 @@
+{
+  "name": "sprlatch",
+  "version": "1.0.0",
+  "description": "Private claim links, wallet leak audits, encrypted viewing-key backups, and no-key mainnet pool/nullifier verification built on Solana Privacy Rings (helius-labs/privacy-rings).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SprLatch/sprlatch.git"
+  },
+  "homepage": "https://sprlatch.xyz",
+  "scripts": {
+    "test": "node --test tests/spr.test.mjs",
+    "dev": "node tools/dev-server.mjs",
+    "bundle": "node tools/build-browser.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.8.1",
+    "@noble/hashes": "^1.7.1",
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
